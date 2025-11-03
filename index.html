@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ruleta de Premios</title>
+    <style>
+        /* --- Estilos Generales --- */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        /* --- Contenedor Principal --- */
+        .container {
+            text-align: center;
+            padding: 20px;
+            background-color: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #333;
+            margin-top: 0;
+        }
+
+        /* --- Contenedor de la Ruleta (para el indicador) --- */
+        .wheel-container {
+            position: relative;
+            width: 350px;
+            height: 350px;
+            margin: 30px auto;
+        }
+
+        /* --- El Indicador (Flecha) --- */
+        .ticker {
+            position: absolute;
+            top: -20px; /* Sube el indicador */
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 30px solid #c0392b; /* Color rojo oscuro */
+            z-index: 10;
+            filter: drop-shadow(0 2px 2px rgba(0,0,0,0.3));
+        }
+
+        /* --- La Ruleta --- */
+        .wheel {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            position: relative;
+            overflow: hidden;
+            border: 8px solid #ecf0f1;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.15);
+            
+            /* Aquí definimos los 12 segmentos.
+              Usamos conic-gradient para crear el fondo.
+              #F1C40F (Dorado/Ganaste) y #7f8c8d (Gris/Sigue Participando)
+              Cada segmento tiene 30 grados (360 / 12 = 30).
+              
+              Segmento 0 (Ganaste): 0deg a 30deg
+              Segmento 1-5 (Sigue): 30deg a 180deg
+              Segmento 6 (Ganaste): 180deg a 210deg
+              Segmento 7-11 (Sigue): 210deg a 360deg
+            */
+            background: conic-gradient(
+                #F1C40F 0deg 30deg,     /* Ganaste (1) */
+                #7f8c8d 30deg 60deg,    /* Sigue (2) */
+                #7f8c8d 60deg 90deg,    /* Sigue (3) */
+                #7f8c8d 90deg 120deg,   /* Sigue (4) */
+                #7f8c8d 120deg 150deg,  /* Sigue (5) */
+                #7f8c8d 150deg 180deg,  /* Sigue (6) */
+                #F1C40F 180deg 210deg,  /* Ganaste (7) */
+                #7f8c8d 210deg 240deg,  /* Sigue (8) */
+                #7f8c8d 240deg 270deg,  /* Sigue (9) */
+                #7f8c8d 270deg 300deg,  /* Sigue (10) */
+                #7f8c8d 300deg 330deg,  /* Sigue (11) */
+                #7f8c8d 330deg 360deg   /* Sigue (12) */
+            );
+
+            /* La animación de giro */
+            transition: transform 5s cubic-bezier(0.25, 0.1, 0.25, 1);
+        }
+
+        /* --- Centro de la Ruleta (con tu logo) --- */
+        .wheel-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 100px; /* Ajusta el tamaño del logo */
+            height: 100px; /* Ajusta el tamaño del logo */
+            background-color: #fff;
+            border-radius: 50%;
+            border: 5px solid #ecf0f1;
+            z-index: 5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .wheel-center img {
+            width: 80%; /* Ajusta el tamaño de la imagen dentro del círculo */
+            height: auto;
+        }
+
+        /* --- Botón de Girar --- */
+        #spin-btn {
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #fff;
+            background-color: #2ecc71; /* Verde */
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s;
+            margin-top: 20px;
+        }
+
+        #spin-btn:hover {
+            background-color: #27ae60;
+        }
+
+        #spin-btn:active {
+            transform: scale(0.98);
+        }
+
+        #spin-btn:disabled {
+            background-color: #95a5a6;
+            cursor: not-allowed;
+        }
+
+        /* --- Texto de Resultado --- */
+        #result-text {
+            margin-top: 25px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #c0392b;
+            height: 30px; /* Altura fija para evitar saltos de layout */
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>¡Gira la Ruleta!</h1>
+        
+        <div class="wheel-container">
+            <div class="ticker"></div>
+            <div class="wheel" id="wheel">
+                <div class="wheel-center">
+                    <img src="download.png" alt="Logo">
+                </div>
+            </div>
+        </div>
+        
+        <button id="spin-btn">GIRAR</button>
+        
+        <p id="result-text"></p>
+    </div>
+
+    <script>
+        // --- Lógica de JavaScript ---
+
+        const wheel = document.getElementById("wheel");
+        const spinBtn = document.getElementById("spin-btn");
+        const resultText = document.getElementById("result-text");
+
+        // Configuración de la ruleta
+        const segments = 12;
+        const segmentAngle = 360 / segments; // 30 grados por segmento
+
+        // Definimos qué ángulos corresponden a "Ganaste"
+        // Según el CSS: Segmento 0 (0-30deg) y Segmento 6 (180-210deg)
+        const winAngles = [0, 180];
+        
+        // El resto de los ángulos (10) corresponden a "Sigue Participando"
+        const loseAngles = [30, 60, 90, 120, 150, 210, 240, 270, 300, 330];
+
+        let isSpinning = false;
+        let currentRotation = 0; // Acumula la rotación
+
+        // Evento al hacer clic en el botón
+        spinBtn.addEventListener("click", () => {
+            if (isSpinning) return; // Evitar múltiples giros
+
+            isSpinning = true;
+            spinBtn.disabled = true;
+            resultText.textContent = "Girando...";
+
+            // 1. Calcular el resultado basado en la probabilidad
+            const result = getWeightedResult();
+            
+            // 2. Determinar el ángulo de parada
+            let targetStartAngle;
+
+            if (result === "Ganaste") {
+                // Elige uno de los 2 ángulos ganadores al azar
+                targetStartAngle = winAngles[Math.floor(Math.random() * winAngles.length)];
+            } else {
+                // Elige uno de los 10 ángulos perdedores al azar
+                targetStartAngle = loseAngles[Math.floor(Math.random() * loseAngles.length)];
+            }
+
+            // 3. Calcular la rotación final
+            // Añadimos un pequeño "jitter" para que no caiga siempre en el mismo sitio
+            const jitter = (Math.random() * (segmentAngle - 10)) + 5; // Aterriza entre 5 y 25 grados DENTRO del segmento
+            const targetAngle = targetStartAngle + jitter;
+
+            // Calculamos la rotación total:
+            // - Mínimo 5 giros completos (360 * 5)
+            // - Le sumamos la rotación actual para que siga girando desde donde se quedó
+            // - Le restamos el targetAngle para que el indicador apunte a él
+            // (Usamos 360 - targetAngle para alinear el indicador de arriba)
+            const randomSpins = 360 * (Math.floor(Math.random() * 3) + 5); // 5 a 7 giros
+            const finalRotation = currentRotation + randomSpins + (360 - targetAngle);
+
+            // 4. Aplicar la rotación a la ruleta
+            wheel.style.transform = `rotate(${finalRotation}deg)`;
+            
+            // Guardamos la rotación para el próximo giro (solo la parte que importa)
+            currentRotation = finalRotation % 360;
+
+            // 5. Esperar a que la animación termine (5000ms = 5s, igual que en el CSS)
+            setTimeout(() => {
+                isSpinning = false;
+                spinBtn.disabled = false;
+                resultText.textContent = result;
+            }, 5000); // Debe coincidir con el 'transition' en el CSS
+        });
+
+        /**
+         * Devuelve "Ganaste" o "Sigue Participando" según la probabilidad.
+         * 2 de 12 (Ganaste) vs 10 de 12 (Sigue Participando)
+         */
+        function getWeightedResult() {
+            const totalChances = 12;
+            const winChances = 2; // 2 oportunidades de ganar
+
+            // Genera un número aleatorio entre 0 y 11
+            const roll = Math.floor(Math.random() * totalChances);
+
+            // Si el número es 0 ó 1 (2 chances), ganas.
+            if (roll < winChances) {
+                return "Ganaste";
+            } else {
+                return "Sigue Participando";
+            }
+        }
+
+    </script>
+</body>
+</html>
